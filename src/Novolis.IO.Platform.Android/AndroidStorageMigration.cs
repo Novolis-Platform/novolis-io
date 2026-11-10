@@ -46,12 +46,50 @@ public static class AndroidStorageMigration
         }
         catch (IOException)
         {
-            CopyDirectory(source, destination);
-            Directory.Delete(source, recursive: true);
+            CopyDirectory(source, destination, overwrite: false);
+            try
+            {
+                Directory.Delete(source, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 
-    static void CopyDirectory(string source, string destination)
+    /// <summary>
+    /// Copies <paramref name="legacyDirectory"/> into an empty
+    /// <paramref name="destinationDirectory"/> without deleting the source.
+    /// Used when shared Documents is readable but must stay put (scoped storage).
+    /// </summary>
+    public static void CopyLegacyTreeIfEmpty(string legacyDirectory, string destinationDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(legacyDirectory) || string.IsNullOrWhiteSpace(destinationDirectory))
+            return;
+
+        var source = Path.GetFullPath(legacyDirectory);
+        var destination = Path.GetFullPath(destinationDirectory);
+        if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (!Directory.Exists(source) || !HasPayload(source))
+            return;
+
+        if (Directory.Exists(destination) && HasPayload(destination))
+            return;
+
+        try
+        {
+            CopyDirectory(source, destination, overwrite: false);
+        }
+        catch (Exception ex) when (ex is IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException)
+        {
+        }
+    }
+
+    static void CopyDirectory(string source, string destination, bool overwrite)
     {
         Directory.CreateDirectory(destination);
         foreach (var entry in Directory.EnumerateFileSystemEntries(source))
@@ -62,9 +100,9 @@ public static class AndroidStorageMigration
 
             var target = Path.Combine(destination, name);
             if (Directory.Exists(entry))
-                CopyDirectory(entry, target);
-            else
-                File.Copy(entry, target, overwrite: false);
+                CopyDirectory(entry, target, overwrite);
+            else if (overwrite || !File.Exists(target))
+                File.Copy(entry, target, overwrite);
         }
     }
 }

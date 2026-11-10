@@ -79,15 +79,13 @@ public static class AndroidAppStorage
             root = sharedRoot;
             kind = AndroidStorageKind.SharedDocuments;
         }
-        else if (preference == AndroidStoragePreference.AppPrivate)
+        else if (externalRoot is not null
+                 && (preference == AndroidStoragePreference.AppPrivate
+                     || preference == AndroidStoragePreference.SharedDocuments))
         {
-            var files = context.FilesDir?.AbsolutePath
-                ?? throw new InvalidOperationException("Context.FilesDir is null.");
-            root = AndroidStorageLayout.UnderOrganization(files, product);
-            kind = AndroidStorageKind.Internal;
-        }
-        else if (externalRoot is not null)
-        {
+            // AppPrivate prefers app-specific external files (no storage permission,
+            // File.IO works). SharedDocuments falls back here when public Documents
+            // is not a normal writable directory.
             root = externalRoot;
             kind = AndroidStorageKind.AppExternal;
         }
@@ -110,6 +108,19 @@ public static class AndroidAppStorage
 
         if (externalRoot is not null)
             AndroidStorageMigration.MoveLegacyTree(externalRoot, root);
+
+        // App-private products that previously lived under shared Documents keep
+        // their saves/progress: copy when the private root is still empty.
+        if (preference == AndroidStoragePreference.AppPrivate)
+        {
+            var documents = PublicDocumentsDirectory();
+            if (!string.IsNullOrWhiteSpace(documents))
+            {
+                AndroidStorageMigration.CopyLegacyTreeIfEmpty(
+                    AndroidStorageLayout.UnderOrganization(documents, product),
+                    root);
+            }
+        }
 
         var importResult = preference == AndroidStoragePreference.AppPrivate
             ? AndroidMediaStoreImport.Import(context, product, root)
