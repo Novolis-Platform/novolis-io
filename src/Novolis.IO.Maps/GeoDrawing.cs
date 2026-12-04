@@ -98,7 +98,7 @@ public sealed record GeoDrawing
         AreaSquareMeters,
         RadiusMeters);
 
-    static bool HasEnoughPoints(GeoDrawingKind kind, int count) =>
+    internal static bool HasEnoughPoints(GeoDrawingKind kind, int count) =>
         kind switch
         {
             GeoDrawingKind.Point => count >= 1,
