@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Novolis.Work.GitHub</PackageId>
+    <Description>GitHub Issues adapter for Novolis.Work: label-membership projects, labels, and ISSUE_TEMPLATE catalog.</Description>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>Novolis.Work.GitHub</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Octokit" />
+    <LibraryReference Include="Novolis.Work.Abstractions" />
+    <ProjectReference Include="..\Novolis.IO.GitHub\Novolis.IO.GitHub.csproj" />
+  </ItemGroup>
+</Project>

@@ -17,5 +17,6 @@
     <PackageVersion Include="TUnit" Version="1.75.0" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="Novolis.Testing.Budgets" Version="2027.0.*" />
+    <PackageVersion Include="Novolis.Work.Abstractions" Version="2027.0.*" />
   </ItemGroup>
 </Project>
