@@ -1,6 +1,6 @@
 # Release
 
-This repository publishes with the org CalVer scheme (`2026.1.*`) via `merge.yml` to GitHub Packages.
+This repository publishes with the org CalVer scheme (`2027.0.*`) via `merge.yml` to GitHub Packages.
 
 See [release-policy](https://github.com/Novolis-Platform/novolis-governance/blob/main/docs/release-policy.md).
 
