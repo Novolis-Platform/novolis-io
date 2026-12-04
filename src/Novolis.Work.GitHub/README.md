@@ -4,6 +4,16 @@ GitHub Issues adapter for [`Novolis.Work.Abstractions`](https://github.com/Novol
 
 Requires a personal access token or device-flow OAuth token with **`repo`** scope for private repositories (same token used by `Novolis.IO.GitHub` sparse mirrors).
 
+## Install
+
+```xml
+<PackageReference Include="Novolis.Work.GitHub" Version="2027.0.*" />
+```
+
+GitHub Packages: `https://nuget.pkg.github.com/Novolis-Platform/index.json`
+
+## Quick start
+
 ```csharp
 var session = await GitHubWorkSession.CreateAsync(accessToken);
 var options = new GitHubWorkOptions(
