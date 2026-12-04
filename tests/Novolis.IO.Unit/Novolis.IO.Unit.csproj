@@ -22,6 +22,5 @@
     <ProjectReference Include="../../src/Novolis.IO.Mobile.Android/Novolis.IO.Mobile.Android.csproj" />
     <ProjectReference Include="../../src/Novolis.IO.Platform.Android/Novolis.IO.Platform.Android.csproj" />
     <ProjectReference Include="../../src/Novolis.IO.Ndjson/Novolis.IO.Ndjson.csproj" />
-    <ProjectReference Include="../../src/Novolis.Work.GitHub/Novolis.Work.GitHub.csproj" />
   </ItemGroup>
 </Project>
