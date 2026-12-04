@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net11.0;net11.0-android</TargetFrameworks>
+    <!-- net11.0 always; net11.0-android only when the Android workload is enabled locally. -->
+    <TargetFrameworks>net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(NovolisEnableAndroid)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
     <!-- Repo default TargetFramework is net11.0; this package also targets Android. -->
     <TargetFramework></TargetFramework>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24</SupportedOSPlatformVersion>

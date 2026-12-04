@@ -26,7 +26,9 @@ public sealed class GitHubIssueTemplateCatalogTests
         await Assert.That(template!.Id).IsEqualTo("bug_report");
         await Assert.That(template.Name).IsEqualTo("Bug report");
         await Assert.That(template.Title).IsEqualTo("Bug: ");
-        await Assert.That(template.DefaultLabels).IsEquivalentTo(["bug", "needs-triage"]);
+        await Assert.That(template.DefaultLabels.Count).IsEqualTo(2);
+        await Assert.That(template.DefaultLabels).Contains("bug");
+        await Assert.That(template.DefaultLabels).Contains("needs-triage");
         await Assert.That(template.Body).Contains("## Steps");
     }
 

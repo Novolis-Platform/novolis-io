@@ -68,7 +68,8 @@ public sealed class GitHubIssueTemplateCatalog : IIssueTemplateCatalog
         return all.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
     }
 
-    internal static IssueTemplate? ParseTemplate(string fileName, string text)
+    /// <summary>Parses a single ISSUE_TEMPLATE markdown/YAML file.</summary>
+    public static IssueTemplate? ParseTemplate(string fileName, string text)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         if (string.IsNullOrWhiteSpace(text))
