@@ -3,7 +3,7 @@
     <TargetFrameworks>net11.0;net11.0-android</TargetFrameworks>
     <!-- Repo default TargetFramework is net11.0; this package also targets Android. -->
     <TargetFramework></TargetFramework>
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24</SupportedOSPlatformVersion>
     <PackageId>Novolis.IO.Platform.Android</PackageId>
     <Description>On-device Android app storage. Defaults to Documents/Novolis/{product} when scoped storage allows a normal directory there, otherwise app-specific external files.</Description>
     <IsPackable>true</IsPackable>
