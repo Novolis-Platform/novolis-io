@@ -1,0 +1,46 @@
+name: Complete the IO Git 2027.0.0.280 package set
+
+# The published Git nuspec references this exact companion and records the
+# commit below. Rebuild only the missing package, never replace Git or Paths.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/repair-workspace-abstractions-280.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 76db642176a28fb72c397049c1a267bcae182528
+          persist-credentials: false
+      - uses: Novolis-Platform/novolis-workflows/actions/prepare-novolis-build@main
+      - uses: Novolis-Platform/novolis-workflows/actions/dotnet-pack-versioned@main
+        with:
+          solution: src/Novolis.IO.Workspace.Abstractions/Novolis.IO.Workspace.Abstractions.csproj
+          package-version: 2027.0.0.280
+          assembly-version: 2027.0.0.0
+          file-version: 2027.0.0.280
+      - name: Verify the single package and its source commit
+        shell: pwsh
+        run: |
+          $packages = @(Get-ChildItem artifacts/packages -Filter *.nupkg)
+          if ($packages.Count -ne 1) { throw "Expected one companion package." }
+          $zip = [IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
+          try {
+            $reader = [IO.StreamReader]::new($zip.GetEntry('Novolis.IO.Workspace.Abstractions.nuspec').Open())
+            try { $metadata = ([xml]$reader.ReadToEnd()).package.metadata } finally { $reader.Dispose() }
+            if ($metadata.id -ne 'Novolis.IO.Workspace.Abstractions' -or
+                $metadata.version -ne '2027.0.0.280' -or
+                $metadata.repository.commit -ne '76db642176a28fb72c397049c1a267bcae182528' -or
+                !$zip.GetEntry('lib/net11.0/Novolis.IO.Workspace.Abstractions.dll')) {
+              throw "Unexpected package identity, source revision or assembly."
+            }
+          } finally { $zip.Dispose() }
+      - uses: Novolis-Platform/novolis-workflows/actions/publish-github-packages@main
