@@ -1,8 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- net11.0 always; net11.0-android only when the Android workload is enabled locally. -->
+    <!--
+      net11.0 always so hosts without the Android workload can restore.
+      net11.0-android when the workload is on (local -p:NovolisEnableAndroid=true)
+      or on CI — otherwise the published nupkg ships only the net11.0 stub and
+      consumers lose Open(Context, …) (CS1501) / empty android lib folder.
+    -->
     <TargetFrameworks>net11.0</TargetFrameworks>
-    <TargetFrameworks Condition="'$(NovolisEnableAndroid)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
+    <_NovolisPackAndroid Condition="'$(NovolisEnableAndroid)' == 'true' or '$(CI)' == 'true' or '$(ContinuousIntegrationBuild)' == 'true'">true</_NovolisPackAndroid>
+    <TargetFrameworks Condition="'$(_NovolisPackAndroid)' == 'true'">net11.0;net11.0-android</TargetFrameworks>
     <!-- Repo default TargetFramework is net11.0; this package also targets Android. -->
     <TargetFramework></TargetFramework>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24</SupportedOSPlatformVersion>
