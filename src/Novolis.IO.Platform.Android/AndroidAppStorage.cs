@@ -26,7 +26,7 @@ public static class AndroidAppStorage
         return Open(context, productName, AndroidStoragePreference.SharedDocuments);
 #else
         _ = productName;
-        throw new PlatformNotSupportedException("AndroidAppStorage.Open requires net10.0-android.");
+        throw new PlatformNotSupportedException("AndroidAppStorage.Open requires net11.0-android.");
 #endif
     }
 

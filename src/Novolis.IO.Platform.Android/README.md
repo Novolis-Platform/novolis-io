@@ -31,7 +31,7 @@ root, including files exposed only through the product's MediaStore rows.
 dotnet add package Novolis.IO.Platform.Android
 ```
 
-Requires `net10.0-android`.
+Requires `net11.0-android`.
 
 ## Quick start
 

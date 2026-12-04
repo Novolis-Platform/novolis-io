@@ -10,7 +10,7 @@ Host-side Android Debug Bridge helpers for Novolis apps and dogfood tools.
 
 Device work uses the **ADB wire protocol** via [AdvancedSharpAdbClient](https://www.nuget.org/packages/AdvancedSharpAdbClient/) (devices, shell, sync, install). The Android SDK `adb` / `adb.exe` binary is only required to **locate and ensure the local adb server**. A small, windowless CLI escape hatch is used for ADB-only verbs such as `screencap`, `logcat`, UIAutomator capture, and port forwarding.
 
-This is **not** an on-device `net10.0-android` / MAUI package.
+This is **not** an on-device `net11.0-android` / MAUI package.
 
 **Coverage:** this assembly is excluded from org line-coverage via `[assembly: ExcludeFromCodeCoverage]` (see `novolis-governance/docs/coverage-report.md`). Unit tests in `Novolis.IO.Unit` exercise parsers, target selection, redaction, and artifact validation; live ADB/device paths are validated by the `Adb` utility and `novolis-android`.
 

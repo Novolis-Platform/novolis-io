@@ -6,7 +6,7 @@ Published guide: [https://novolis-platform.github.io/.github/novolis-io/](https:
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - GitHub Packages auth for `Novolis.*` (see [nuget-only-policy](https://github.com/Novolis-Platform/novolis-governance/blob/main/docs/nuget-only-policy.md))
 
 Configure GPR once from a sibling `novolis-governance` checkout:

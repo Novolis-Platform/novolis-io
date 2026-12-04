@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net10.0;net10.0-android</TargetFrameworks>
-    <!-- Repo default TargetFramework is net10.0; this package also targets Android. -->
+    <TargetFrameworks>net11.0;net11.0-android</TargetFrameworks>
+    <!-- Repo default TargetFramework is net11.0; this package also targets Android. -->
     <TargetFramework></TargetFramework>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23</SupportedOSPlatformVersion>
     <PackageId>Novolis.IO.Platform.Android</PackageId>
