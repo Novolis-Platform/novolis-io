@@ -25,28 +25,7 @@ public sealed class BranchCutPlanner
 
         var steps = new List<BranchCutRepoStep>();
         foreach (var repo in repos)
-        {
-            string? block = null;
-            try
-            {
-                var status = _git.GetStatus(repo.Root.FullName);
-                if (status.Dirty && !forceDirty)
-                    block = "dirty worktree";
-                if (string.Equals(status.Branch, "HEAD", StringComparison.Ordinal))
-                    block = "detached HEAD";
-            }
-            catch (Exception ex)
-            {
-                block = ex.Message;
-            }
-
-            steps.Add(new BranchCutRepoStep
-            {
-                Repo = repo,
-                PlannedArgs = ["checkout", "-B", branchName, baseRef],
-                BlockReason = block,
-            });
-        }
+            steps.Add(PlanRepoStep(repo, branchName, baseRef, forceDirty));
 
         var plan = new BranchPlan
         {
@@ -59,6 +38,35 @@ public sealed class BranchCutPlanner
         };
         Plans[plan.Id] = plan;
         return plan;
+    }
+
+    private BranchCutRepoStep PlanRepoStep(
+        GitRepositoryWorkspace repo,
+        string branchName,
+        string baseRef,
+        bool forceDirty) =>
+        new()
+        {
+            Repo = repo,
+            PlannedArgs = ["checkout", "-B", branchName, baseRef],
+            BlockReason = TryGetBlockReason(repo, forceDirty),
+        };
+
+    private string? TryGetBlockReason(GitRepositoryWorkspace repo, bool forceDirty)
+    {
+        try
+        {
+            var status = _git.GetStatus(repo.Root.FullName);
+            if (status.Dirty && !forceDirty)
+                return "dirty worktree";
+            if (string.Equals(status.Branch, "HEAD", StringComparison.Ordinal))
+                return "detached HEAD";
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
     }
 
     /// <summary>Retrieves a plan by id.</summary>

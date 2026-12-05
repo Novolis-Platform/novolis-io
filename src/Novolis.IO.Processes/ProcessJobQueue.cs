@@ -52,22 +52,7 @@ public sealed class ProcessJobQueue
         try { job.Cancellation.Cancel(); } catch { /* ignore */ }
 
         lock (_gate)
-        {
-            var kept = new Queue<(ProcessJob, ProcessJobSpec)>();
-            while (_pending.Count > 0)
-            {
-                var item = _pending.Dequeue();
-                if (item.Job.Id == job.Id)
-                {
-                    job.Status = ProcessJobStatus.Cancelled;
-                    job.Detail = "Cancelled before start.";
-                    continue;
-                }
-                kept.Enqueue(item);
-            }
-            while (kept.Count > 0)
-                _pending.Enqueue(kept.Dequeue());
-        }
+            RemovePendingJob(job);
 
         if (job.Process is { HasExited: false } proc)
             ProcessTree.Kill(proc.Id);
@@ -119,39 +104,36 @@ public sealed class ProcessJobQueue
         }
     }
 
+    void RemovePendingJob(ProcessJob job)
+    {
+        var kept = new Queue<(ProcessJob, ProcessJobSpec)>();
+        while (_pending.Count > 0)
+        {
+            var item = _pending.Dequeue();
+            if (item.Job.Id == job.Id)
+            {
+                job.Status = ProcessJobStatus.Cancelled;
+                job.Detail = "Cancelled before start.";
+                continue;
+            }
+
+            kept.Enqueue(item);
+        }
+
+        while (kept.Count > 0)
+            _pending.Enqueue(kept.Dequeue());
+    }
+
     async Task RunOneAsync(ProcessJob job, ProcessJobSpec spec)
     {
-        var ct = job.Cancellation.Token;
-        job.Status = ProcessJobStatus.Running;
-        job.Detail = "Starting...";
-        Changed?.Invoke();
-
+        MarkRunning(job);
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = spec.FileName,
-                WorkingDirectory = spec.WorkingDirectory ?? Environment.CurrentDirectory,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            foreach (var arg in spec.Arguments)
-                psi.ArgumentList.Add(arg);
-
-            using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start process.");
-            job.Process = process;
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-            job.ExitCode = process.ExitCode;
-            job.Status = process.ExitCode == 0 ? ProcessJobStatus.Succeeded : ProcessJobStatus.Failed;
-            job.Detail = process.ExitCode == 0 ? "Succeeded." : $"Exit code {process.ExitCode}.";
+            await ExecuteJobProcessAsync(job, spec).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            if (job.Process is { HasExited: false } p)
-                ProcessTree.Kill(p.Id);
-            job.Status = ProcessJobStatus.Cancelled;
-            job.Detail = "Cancelled.";
+            HandleCancelledJob(job);
         }
         catch (Exception ex)
         {
@@ -160,10 +142,57 @@ public sealed class ProcessJobQueue
         }
         finally
         {
-            lock (_gate)
-                _running.Remove(job.Id);
-            Changed?.Invoke();
-            SchedulePump();
+            CompleteJob(job);
         }
+    }
+
+    void MarkRunning(ProcessJob job)
+    {
+        job.Status = ProcessJobStatus.Running;
+        job.Detail = "Starting...";
+        Changed?.Invoke();
+    }
+
+    static async Task ExecuteJobProcessAsync(ProcessJob job, ProcessJobSpec spec)
+    {
+        using var process = Process.Start(CreateStartInfo(spec))
+            ?? throw new InvalidOperationException("Could not start process.");
+        job.Process = process;
+        await process.WaitForExitAsync(job.Cancellation.Token).ConfigureAwait(false);
+        job.ExitCode = process.ExitCode;
+        job.Status = process.ExitCode == 0 ? ProcessJobStatus.Succeeded : ProcessJobStatus.Failed;
+        job.Detail = process.ExitCode == 0 ? "Succeeded." : $"Exit code {process.ExitCode}.";
+    }
+
+    static ProcessStartInfo CreateStartInfo(ProcessJobSpec spec)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = spec.FileName,
+            WorkingDirectory = spec.WorkingDirectory ?? Environment.CurrentDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        foreach (var arg in spec.Arguments)
+            psi.ArgumentList.Add(arg);
+        return psi;
+    }
+
+    static void HandleCancelledJob(ProcessJob job)
+    {
+        if (job.Process is { HasExited: false } p)
+            ProcessTree.Kill(p.Id);
+        job.Status = ProcessJobStatus.Cancelled;
+        job.Detail = "Cancelled.";
+    }
+
+    void CompleteJob(ProcessJob job)
+    {
+        lock (_gate)
+            _running.Remove(job.Id);
+        Changed?.Invoke();
+        SchedulePump();
     }
 }

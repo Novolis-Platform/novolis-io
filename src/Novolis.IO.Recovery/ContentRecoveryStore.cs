@@ -52,44 +52,27 @@ public sealed class ContentRecoveryStore
         var dir = Path.Combine(RootDirectory, SanitizeId(documentKey));
         if (!Directory.Exists(dir))
             return null;
-        // Prefer write time over filename order: collision suffixes like stamp-guid sort
-        // before stamp.md under ordinal compare and would pick the wrong "latest".
-        var latest = Directory.GetFiles(dir, "*.md")
-            .OrderByDescending(File.GetLastWriteTimeUtc)
-            .ThenByDescending(static p => p, StringComparer.Ordinal)
-            .FirstOrDefault();
+
+        var latest = FindLatestMarkdown(dir);
         if (latest is null)
             return null;
 
-        var ts = File.GetLastWriteTimeUtc(latest);
-        string? hash = null;
-        var metaPath = Path.ChangeExtension(latest, ".json");
-        if (File.Exists(metaPath))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(File.ReadAllText(metaPath));
-                if (doc.RootElement.TryGetProperty("timestampUtc", out var t)
-                    && DateTime.TryParse(t.GetString(), out var parsed))
-                    ts = parsed.ToUniversalTime();
-                if (doc.RootElement.TryGetProperty("contentHash", out var h))
-                    hash = h.GetString();
-            }
-            catch
-            {
-                /* ignore corrupt meta */
-            }
-        }
-
+        var (timestampUtc, contentHash) = RecoverySnapshotMetaReader.Read(Path.ChangeExtension(latest, ".json"), File.GetLastWriteTimeUtc(latest));
         return new RecoverySnapshotInfo
         {
             DocumentKey = documentKey,
             RecoveryPath = latest,
             Content = File.ReadAllText(latest),
-            TimestampUtc = ts,
-            ContentHash = hash
+            TimestampUtc = timestampUtc,
+            ContentHash = contentHash,
         };
     }
+
+    private static string? FindLatestMarkdown(string dir) =>
+        Directory.GetFiles(dir, "*.md")
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .ThenByDescending(static p => p, StringComparer.Ordinal)
+            .FirstOrDefault();
 
     /// <summary>Deletes all snapshots for a document key.</summary>
     public void Clear(string documentKey)
