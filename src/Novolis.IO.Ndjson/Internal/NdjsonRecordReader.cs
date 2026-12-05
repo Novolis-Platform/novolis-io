@@ -36,29 +36,18 @@ internal sealed class NdjsonRecordReader
                 if (read == 0)
                     break;
 
-                for (var indexOffset = 0; indexOffset < read; indexOffset++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var value = readBuffer[indexOffset];
-                    position++;
-
-                    if (value != (byte)'\n')
-                    {
-                        line.Append(value);
-                        continue;
-                    }
-
-                    if (recordNumber >= skip)
-                    {
-                        records.Add(ParseRecord(recordNumber, lineStart, line));
-                        if (records.Count > take)
-                            return records;
-                    }
-
-                    recordNumber++;
-                    lineStart = position;
-                    line.Reset();
-                }
+                NdjsonRecordReadLoop.AppendChunk(
+                    readBuffer.AsSpan(0, read),
+                    ref position,
+                    ref recordNumber,
+                    ref lineStart,
+                    skip,
+                    take,
+                    line,
+                    records,
+                    ParseRecord);
+                if (records.Count > take)
+                    return records;
             }
 
             return records;

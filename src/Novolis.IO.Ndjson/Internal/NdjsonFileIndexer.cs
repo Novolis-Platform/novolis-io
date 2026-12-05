@@ -74,25 +74,15 @@ internal sealed class NdjsonFileIndexer(NdjsonOpenOptions options)
                 if (read == 0)
                     break;
 
-                state.LastScanBytes = position + read - startOffset;
-                for (var index = 0; index < read; index++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    position++;
-
-                    if (buffer[index] != (byte)'\n')
-                        continue;
-
-                    state.RecordCount++;
-                    state.LastCompleteRecordOffset = position;
-                    state.IndexedLength = position;
-
-                    if (state.RecordCount % options.IndexInterval == 0)
-                        AddEntry(state, state.RecordCount, position);
-
-                    if (state.RecordCount >= requiredRecordCount)
-                        return;
-                }
+                cancellationToken.ThrowIfCancellationRequested();
+                if (NdjsonIndexScanLoop.TryScanBuffer(
+                        buffer.AsSpan(0, read),
+                        ref position,
+                        state,
+                        requiredRecordCount,
+                        options.IndexInterval,
+                        startOffset))
+                    return;
             }
 
             state.IndexedLength = position;
@@ -114,22 +104,6 @@ internal sealed class NdjsonFileIndexer(NdjsonOpenOptions options)
         current.Entries.Clear();
         current.Entries.Add(new NdjsonIndexEntry(0, 0));
         return current;
-    }
-
-    private static void AddEntry(
-        NdjsonIndexState state,
-        long recordNumber,
-        long byteOffset)
-    {
-        if (state.Entries.Count > 0
-            && state.Entries[^1] is var previous
-            && previous.RecordNumber == recordNumber)
-        {
-            state.Entries[^1] = new NdjsonIndexEntry(recordNumber, byteOffset);
-            return;
-        }
-
-        state.Entries.Add(new NdjsonIndexEntry(recordNumber, byteOffset));
     }
 
     private static FileStream Open(FileInfo file) =>
