@@ -22,6 +22,5 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Novolis.IO.Unit/Novolis.IO.Unit.csproj" />
-    <Project Path="tests/Novolis.IO.Budget/Novolis.IO.Budget.csproj" />
   </Folder>
 </Solution>
