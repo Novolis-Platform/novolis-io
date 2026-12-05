@@ -2,7 +2,7 @@ namespace Novolis.IO.Ndjson;
 
 internal static class NdjsonFileIndexerScan
 {
-    private static async Task<(ScanChunkResult Result, long Position)> TryScanNextChunkAsync(
+    private static async Task<(NdjsonScanChunkResult Result, long Position)> TryScanNextChunkAsync(
         Stream stream,
         byte[] buffer,
         long position,
@@ -16,7 +16,7 @@ internal static class NdjsonFileIndexerScan
         var requested = (int)Math.Min(buffer.Length, targetLength - position);
         var read = await stream.ReadAsync(buffer.AsMemory(0, requested), cancellationToken).ConfigureAwait(false);
         if (read == 0)
-            return (ScanChunkResult.EndOfStream, position);
+            return (NdjsonScanChunkResult.EndOfStream, position);
 
         cancellationToken.ThrowIfCancellationRequested();
         var nextPosition = position;
@@ -28,8 +28,8 @@ internal static class NdjsonFileIndexerScan
             indexInterval,
             startOffset);
         return finishedEarly
-            ? (ScanChunkResult.FinishedEarly, nextPosition)
-            : (ScanChunkResult.Scanned, nextPosition);
+            ? (NdjsonScanChunkResult.FinishedEarly, nextPosition)
+            : (NdjsonScanChunkResult.Scanned, nextPosition);
     }
     public static async Task ScanStreamAsync(
         Stream stream,
@@ -56,9 +56,9 @@ internal static class NdjsonFileIndexerScan
                 startOffset,
                 cancellationToken).ConfigureAwait(false);
             position = nextPosition;
-            if (complete == ScanChunkResult.FinishedEarly)
+            if (complete == NdjsonScanChunkResult.FinishedEarly)
                 return;
-            if (complete == ScanChunkResult.EndOfStream)
+            if (complete == NdjsonScanChunkResult.EndOfStream)
                 break;
         }
 
