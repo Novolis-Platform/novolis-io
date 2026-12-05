@@ -17,34 +17,27 @@ internal static class NdjsonIndexScanLoop
             if (buffer[index] != (byte)'\n')
                 continue;
 
-            state.RecordCount++;
-            state.LastCompleteRecordOffset = position;
-            state.IndexedLength = position;
-
-            if (state.RecordCount % indexInterval == 0)
-                NdjsonFileIndexerAddEntry.Add(state, state.RecordCount, position);
-
-            if (state.RecordCount >= requiredRecordCount)
+            if (RegisterNewline(state, position, requiredRecordCount, indexInterval))
                 return true;
         }
 
         state.LastScanBytes = position - startOffset;
         return false;
     }
-}
 
-internal static class NdjsonFileIndexerAddEntry
-{
-    public static void Add(NdjsonIndexState state, long recordNumber, long byteOffset)
+    private static bool RegisterNewline(
+        NdjsonIndexState state,
+        long position,
+        long requiredRecordCount,
+        int indexInterval)
     {
-        if (state.Entries.Count > 0
-            && state.Entries[^1] is var previous
-            && previous.RecordNumber == recordNumber)
-        {
-            state.Entries[^1] = new NdjsonIndexEntry(recordNumber, byteOffset);
-            return;
-        }
+        state.RecordCount++;
+        state.LastCompleteRecordOffset = position;
+        state.IndexedLength = position;
 
-        state.Entries.Add(new NdjsonIndexEntry(recordNumber, byteOffset));
+        if (state.RecordCount % indexInterval == 0)
+            NdjsonFileIndexerAddEntry.Add(state, state.RecordCount, position);
+
+        return state.RecordCount >= requiredRecordCount;
     }
 }

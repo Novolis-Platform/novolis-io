@@ -62,30 +62,18 @@ internal sealed class NdjsonFileIndexer(NdjsonOpenOptions options)
         stream.Seek(startOffset, SeekOrigin.Begin);
 
         var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
-        var position = startOffset;
         state.LastScanBytes = 0;
         try
         {
-            while (position < targetLength)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var requested = (int)Math.Min(buffer.Length, targetLength - position);
-                var read = await stream.ReadAsync(buffer.AsMemory(0, requested), cancellationToken).ConfigureAwait(false);
-                if (read == 0)
-                    break;
-
-                cancellationToken.ThrowIfCancellationRequested();
-                if (NdjsonIndexScanLoop.TryScanBuffer(
-                        buffer.AsSpan(0, read),
-                        ref position,
-                        state,
-                        requiredRecordCount,
-                        options.IndexInterval,
-                        startOffset))
-                    return;
-            }
-
-            state.IndexedLength = position;
+            await NdjsonFileIndexerScan.ScanStreamAsync(
+                stream,
+                state,
+                startOffset,
+                targetLength,
+                requiredRecordCount,
+                options.IndexInterval,
+                buffer,
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {
