@@ -49,6 +49,33 @@ public sealed class GitHubTests
     }
 
     [Test]
+    public async Task DeviceAuth_Wait_keeps_polling_after_a_dropped_connection()
+    {
+        var handler = new FailTimesHandler(
+            3,
+            new HttpRequestException("net_http_content_stream_copy_error", new ObjectDisposedException("InputStream")),
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"access_token":"gho_test","token_type":"bearer"}""",
+                    Encoding.UTF8,
+                    "application/json"),
+            });
+        var auth = new GitHubDeviceAuth(new HttpClient(handler));
+        var token = await auth.WaitForAccessTokenAsync("client", new DeviceCodeResponse
+        {
+            DeviceCode = "dev",
+            UserCode = "ABCD-1234",
+            VerificationUri = new Uri("https://github.com/login/device"),
+            Interval = TimeSpan.FromMilliseconds(1),
+            ExpiresInSeconds = 30,
+        });
+
+        await Assert.That(token).IsEqualTo("gho_test");
+        await Assert.That(handler.Attempts).IsGreaterThan(3);
+    }
+
+    [Test]
     public async Task DeviceAuth_Poll_PendingThenSuccess()
     {
         var handler = new QueueHandler(
@@ -169,6 +196,21 @@ public sealed class GitHubTests
             if (_responses.Count == 0)
                 throw new InvalidOperationException("No queued HTTP responses.");
             return Task.FromResult(_responses.Dequeue());
+        }
+    }
+
+    sealed class FailTimesHandler(int failures, Exception failure, HttpResponseMessage response) : HttpMessageHandler
+    {
+        public int Attempts { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Attempts++;
+            if (Attempts <= failures)
+                return Task.FromException<HttpResponseMessage>(failure);
+            return Task.FromResult(response);
         }
     }
 

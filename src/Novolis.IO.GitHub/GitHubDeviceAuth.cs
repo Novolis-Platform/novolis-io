@@ -130,7 +130,19 @@ public sealed class GitHubDeviceAuth
         while (DateTimeOffset.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await PollForTokenAsync(clientId, device.DeviceCode, cancellationToken).ConfigureAwait(false);
+            DeviceTokenResult result;
+            try
+            {
+                result = await PollForTokenAsync(clientId, device.DeviceCode, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsTransientHttpFailure(ex))
+            {
+                // Android drops the socket while the GitHub tab is in front. Keep polling
+                // until the device code expires instead of abandoning a login that succeeded.
+                await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
             if (result.Success && !string.IsNullOrWhiteSpace(result.AccessToken))
                 return result.AccessToken;
 
