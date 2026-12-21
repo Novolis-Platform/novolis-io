@@ -1,7 +1,9 @@
 namespace Novolis.IO.ConnectedDevices;
 
 /// <summary>
-/// One RGB LED color stored by the factory-firmware FeiMa F_K16.
+/// One RGB color for the factory-firmware FeiMa F_K16 per-key LED map.
+/// The vendor tool paints and writes these three bytes as RGB. Lighting-effect
+/// colors use HSV words instead; see <see cref="KeytronLegacyLedEffect"/>.
 /// </summary>
 /// <param name="Red">Red channel.</param>
 /// <param name="Green">Green channel.</param>

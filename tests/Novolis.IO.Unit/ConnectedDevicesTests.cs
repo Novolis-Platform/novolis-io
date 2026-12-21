@@ -199,8 +199,47 @@ public sealed class ConnectedDevicesTests
 
         await Assert.That(parsed).IsTrue();
         await Assert.That(effect.Mode).IsEqualTo((byte)KeytronLegacyLedEffectMode.Custom);
-        await Assert.That(effect.Color).IsEqualTo(KeytronLegacyLedColor.DefaultGreen);
+        await Assert.That(effect.Hue).IsEqualTo((ushort)0x00FF);
+        await Assert.That(effect.Saturation).IsEqualTo((ushort)0x00FF);
+        await Assert.That(effect.Value).IsEqualTo((ushort)0x00FF);
+        await Assert.That(effect.Color.Red).IsEqualTo((byte)0xFF);
+        await Assert.That(effect.ToLightingSettings().Hue).IsEqualTo((byte)0xFF);
+        await Assert.That(effect.ToRecordBytes()).IsEquivalentTo(
+            new byte[] { 0x04, 0x02, 0x00, 0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF });
         await Assert.That(effect.ToLightingSettings().MasterBrightness).IsEqualTo((byte)0x02);
+    }
+
+    [Test]
+    public async Task Factory_fei_ma_lighting_write_encodes_blue_as_hsv_words()
+    {
+        var settings = KeytronLegacyLightingSettings.FromRgb(0x00, 0x00, 0xFF);
+        var effect = new KeytronLegacyLedEffect(
+            0,
+            (byte)KeytronLegacyLedEffectMode.Custom,
+            0x6F,
+            0x5F,
+            0x01,
+            settings.Hue,
+            settings.Saturation,
+            settings.Value);
+
+        await Assert.That(settings.Hue).IsEqualTo((byte)170);
+        await Assert.That(effect.ToRecordBytes()).IsEquivalentTo(
+            new byte[] { 0x04, 0x6F, 0x5F, 0x01, 0x00, 0xAA, 0x00, 0xFF, 0x00, 0xFF });
+    }
+
+    [Test]
+    public async Task Factory_fei_ma_rgb_bytes_in_hsv_slots_decode_as_fault_red()
+    {
+        var parsed = KeytronLegacyLedEffect.TryParse(
+            [0x03, 0x00, 0x0A, 0x04, 0x6F, 0x5F, 0x01, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0xFF],
+            out var effect);
+
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(effect.Hue).IsEqualTo((ushort)0x0000);
+        await Assert.That(effect.Saturation).IsEqualTo((ushort)0xFFFF);
+        await Assert.That(effect.Value).IsEqualTo((ushort)0x00FF);
+        await Assert.That(effect.Color.Red).IsEqualTo((byte)0xFF);
     }
 
     [Test]

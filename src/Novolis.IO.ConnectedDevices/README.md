@@ -108,7 +108,12 @@ factory-reset or bootloader commands.
 The exact factory-firmware `6D7D:DCFC` interface is the FeiMa F_K16 and is
 handled by `KeytronLegacySession`. It supports the verified three-byte action
 table, command `0x03` lighting-effect reads, the 16-key RGB LED map, and the
-macro index/unit tables recovered from the vendor tool. `KeytronLegacyLightingSettings`
+macro index/unit tables recovered from the vendor tool. Lighting-effect colors
+are HSV words (`F_K16.json` ColorMode HSV); the per-key map stays RGB.
+Writing RGB bytes into those HSV slots makes Custom lighting look like a
+red/pink fault, because blue `00 00 FF` plus the old `FF 00 FF` trailer
+decodes as hue 0 with saturation 65535.
+`KeytronLegacyLightingSettings`
 exposes both the protocol-compatible fields and meaningful aliases such as
 `EffectMode`, `MasterBrightness`, `AnimationSpeed`, and `UseCustomColor`.
 `KeytronLegacyPresets.CreateEverydayMap()` assigns ordinary typing keys to the

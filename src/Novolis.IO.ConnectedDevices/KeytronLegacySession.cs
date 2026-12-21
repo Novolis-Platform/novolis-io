@@ -152,17 +152,15 @@ public sealed class KeytronLegacySession : IDisposable
         TimeSpan? timeout = null)
     {
         var wait = timeout ?? TimeSpan.FromSeconds(2);
-        var (red, green, blue) = settings.ToRgb();
         var effect = new KeytronLegacyLedEffect(
             0,
             settings.Mode,
             settings.Brightness,
             settings.Speed,
             settings.Custom ? (byte)0x01 : (byte)0x00,
-            new KeytronLegacyLedColor(red, green, blue),
-            0xFF,
-            0x00,
-            0xFF);
+            settings.Hue,
+            settings.Saturation,
+            settings.Value);
         try
         {
             return WriteLedEffect(effect, wait);
@@ -192,9 +190,17 @@ public sealed class KeytronLegacySession : IDisposable
         command[1] = effect.Layer;
         command[2] = 0x0A;
         effect.ToRecordBytes().CopyTo(command, 3);
-        var response = SendAndReceive(
-            command,
-            timeout ?? TimeSpan.FromSeconds(2));
+        var wait = timeout ?? TimeSpan.FromSeconds(2);
+        var response = SendAndReceive(command, wait);
+        if (response.Length < 4
+            || response[0] != WriteLedEffectCommand
+            || response[3] != 0x01)
+        {
+            throw new InvalidDataException(
+                $"Unexpected factory-firmware lighting acknowledgement: " +
+                $"{Convert.ToHexString(response)}");
+        }
+
         return new KeytronLegacyLightingResponse(
             [ (byte)_inputReportId, .. response ]);
     }

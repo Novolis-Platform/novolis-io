@@ -8,29 +8,47 @@ namespace Novolis.IO.ConnectedDevices;
 /// <param name="Brightness">Master brightness.</param>
 /// <param name="Speed">Animation speed.</param>
 /// <param name="Flags">Firmware flag byte.</param>
-/// <param name="Color">Effect color.</param>
-/// <param name="Extra0">First trailing firmware byte.</param>
-/// <param name="Extra1">Second trailing firmware byte.</param>
-/// <param name="Extra2">Third trailing firmware byte.</param>
+/// <param name="Hue">HSV hue as a big-endian wire word, scaled to ColorModeParam1.</param>
+/// <param name="Saturation">HSV saturation as a big-endian wire word, scaled to ColorModeParam2.</param>
+/// <param name="Value">HSV value as a big-endian wire word, scaled to ColorModeParam3.</param>
 public readonly record struct KeytronLegacyLedEffect(
     byte Layer,
     byte Mode,
     byte Brightness,
     byte Speed,
     byte Flags,
-    KeytronLegacyLedColor Color,
-    byte Extra0,
-    byte Extra1,
-    byte Extra2)
+    ushort Hue,
+    ushort Saturation,
+    ushort Value)
 {
     /// <summary>
-    /// A conservative custom green effect matching the live pad.
+    /// A conservative custom green effect.
     /// </summary>
     public static KeytronLegacyLedEffect Default =>
-        new(0, (byte)KeytronLegacyLedEffectMode.Custom, 0x04, 0x02, 0, KeytronLegacyLedColor.DefaultGreen, 0xFF, 0x00, 0xFF);
+        new(0, (byte)KeytronLegacyLedEffectMode.Custom, 0x04, 0x02, 0x01, 85, 255, 255);
 
     /// <summary>
-    /// Returns the 10-byte factory record.
+    /// The effect color converted from the stored HSV words for UI preview.
+    /// </summary>
+    public KeytronLegacyLedColor Color
+    {
+        get
+        {
+            var (red, green, blue) = new KeytronLegacyLightingSettings(
+                Mode,
+                Brightness,
+                Speed,
+                true,
+                ToByte(Hue),
+                ToByte(Saturation),
+                ToByte(Value)).ToRgb();
+            return new(red, green, blue);
+        }
+    }
+
+    /// <summary>
+    /// Returns the 10-byte factory record. Color channels are HSV words, high
+    /// byte first, matching keyboardtool FUN_140019120.
     /// </summary>
     public byte[] ToRecordBytes() =>
     [
@@ -38,12 +56,12 @@ public readonly record struct KeytronLegacyLedEffect(
         Brightness,
         Speed,
         Flags,
-        Color.Red,
-        Color.Green,
-        Color.Blue,
-        Extra0,
-        Extra1,
-        Extra2,
+        (byte)(Hue >> 8),
+        (byte)Hue,
+        (byte)(Saturation >> 8),
+        (byte)Saturation,
+        (byte)(Value >> 8),
+        (byte)Value,
     ];
 
     /// <summary>
@@ -66,7 +84,6 @@ public readonly record struct KeytronLegacyLedEffect(
                 0,
                 0,
                 payload[2],
-                default,
                 0,
                 0,
                 0);
@@ -84,25 +101,28 @@ public readonly record struct KeytronLegacyLedEffect(
             payload[4],
             payload[5],
             payload[6],
-            new KeytronLegacyLedColor(payload[7], payload[8], payload[9]),
-            payload[10],
-            payload[11],
-            payload[12]);
+            ReadWord(payload[7], payload[8]),
+            ReadWord(payload[9], payload[10]),
+            ReadWord(payload[11], payload[12]));
         return true;
     }
 
     /// <summary>
-    /// Converts this effect into the older lighting-settings shape used by the lab.
+    /// Converts this effect into the lighting-settings shape used by the lab.
     /// </summary>
     public KeytronLegacyLightingSettings ToLightingSettings() =>
-        KeytronLegacyLightingSettings.FromRgb(
-            Color.Red,
-            Color.Green,
-            Color.Blue,
+        new(
             Mode,
             Brightness,
-            Speed) with
-        {
-            Custom = Mode == (byte)KeytronLegacyLedEffectMode.Custom,
-        };
+            Speed,
+            Flags != 0 || Mode == (byte)KeytronLegacyLedEffectMode.Custom,
+            ToByte(Hue),
+            ToByte(Saturation),
+            ToByte(Value));
+
+    private static ushort ReadWord(byte high, byte low) =>
+        (ushort)((high << 8) | low);
+
+    private static byte ToByte(ushort value) =>
+        (byte)Math.Min(value, (ushort)255);
 }
