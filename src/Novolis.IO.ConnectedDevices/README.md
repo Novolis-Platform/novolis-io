@@ -111,6 +111,8 @@ table, command `0x03` lighting-effect reads, the 16-key RGB LED map, and the
 macro index/unit tables recovered from the vendor tool. `KeytronLegacyLightingSettings`
 exposes both the protocol-compatible fields and meaningful aliases such as
 `EffectMode`, `MasterBrightness`, `AnimationSpeed`, and `UseCustomColor`.
+`KeytronLegacyPresets.CreateEverydayMap()` assigns ordinary typing keys to the
+4×4 pad, and `CreateUsefulMap()` keeps the F13–F24 test map.
 Firmware-update, factory-reset, and bootloader commands stay unavailable.
 
 ## Hot-plug changes

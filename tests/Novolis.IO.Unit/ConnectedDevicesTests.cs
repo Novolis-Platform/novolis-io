@@ -148,6 +148,24 @@ public sealed class ConnectedDevicesTests
     }
 
     [Test]
+    public async Task Factory_keytron_everyday_map_types_ordinary_keys()
+    {
+        var actions = KeytronLegacyPresets.CreateEverydayMap();
+
+        await Assert.That(actions.Count).IsEqualTo(25);
+        await Assert.That(actions[0].Description).IsEqualTo("Keyboard: 7");
+        await Assert.That(actions[3].Description).IsEqualTo("Keyboard: /");
+        await Assert.That(actions[11].Description).IsEqualTo("Keyboard: Shift + =");
+        await Assert.That(actions[14].Description).IsEqualTo("Keyboard: Enter");
+        await Assert.That(actions[15].Description).IsEqualTo("Keyboard: Backspace");
+        await Assert.That(actions[16].Description).IsEqualTo("Media: Play / pause");
+        await Assert.That(actions.Take(16).All(
+            action => action.Type == KeytronLegacyActionType.Keyboard)).IsTrue();
+        await Assert.That(actions.Skip(16).All(
+            action => action.Type == KeytronLegacyActionType.Consumer)).IsTrue();
+    }
+
+    [Test]
     public async Task Factory_keytron_lighting_settings_preserve_rgb_color()
     {
         var settings = KeytronLegacyLightingSettings.FromRgb(0xFF, 0x00, 0x00);

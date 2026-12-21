@@ -31,24 +31,61 @@ public static class KeytronLegacyPresets
         actions.Add(KeytronLegacyAction.Consumer(0x00B6)); // Previous track
         actions.Add(KeytronLegacyAction.Consumer(0x00E2)); // Mute
 
-        actions.AddRange(
-        [
-            // Knob 1: play/pause, corrected volume direction.
-            KeytronLegacyAction.Consumer(0x00CD),
-            KeytronLegacyAction.Consumer(0x00EA),
-            KeytronLegacyAction.Consumer(0x00E9),
-
-            // Knob 2: next track and brightness.
-            KeytronLegacyAction.Consumer(0x00B5),
-            KeytronLegacyAction.Consumer(0x0070),
-            KeytronLegacyAction.Consumer(0x006F),
-
-            // Knob 3: consumer controls only.
-            KeytronLegacyAction.Consumer(0x00E2), // Mute
-            KeytronLegacyAction.Consumer(0x00B6), // Previous track
-            KeytronLegacyAction.Consumer(0x00B5), // Next track
-        ]);
-
+        actions.AddRange(CreateMediaKnobMap());
         return actions;
     }
+
+    /// <summary>
+    /// Creates a 25-slot everyday map that types ordinary keys in apps.
+    /// </summary>
+    /// <remarks>
+    /// The 4×4 keys become a calculator-style pad using top-row digits so the
+    /// map works with Num Lock off: 7 8 9 /, 4 5 6 -, 1 2 3 +, 0 . Enter
+    /// Backspace. Plus is Shift+=. Knobs keep the same media map as
+    /// <see cref="CreateUsefulMap"/>. No firmware-update or reset action is
+    /// included.
+    /// </remarks>
+    public static IReadOnlyList<KeytronLegacyAction> CreateEverydayMap()
+    {
+        var actions = new List<KeytronLegacyAction>(25)
+        {
+            KeytronLegacyAction.Keyboard(0, 0x24), // 7
+            KeytronLegacyAction.Keyboard(0, 0x25), // 8
+            KeytronLegacyAction.Keyboard(0, 0x26), // 9
+            KeytronLegacyAction.Keyboard(0, 0x38), // /
+            KeytronLegacyAction.Keyboard(0, 0x21), // 4
+            KeytronLegacyAction.Keyboard(0, 0x22), // 5
+            KeytronLegacyAction.Keyboard(0, 0x23), // 6
+            KeytronLegacyAction.Keyboard(0, 0x2D), // -
+            KeytronLegacyAction.Keyboard(0, 0x1E), // 1
+            KeytronLegacyAction.Keyboard(0, 0x1F), // 2
+            KeytronLegacyAction.Keyboard(0, 0x20), // 3
+            KeytronLegacyAction.Keyboard(0x02, 0x2E), // Shift+= → +
+            KeytronLegacyAction.Keyboard(0, 0x27), // 0
+            KeytronLegacyAction.Keyboard(0, 0x37), // .
+            KeytronLegacyAction.Keyboard(0, 0x28), // Enter
+            KeytronLegacyAction.Keyboard(0, 0x2A), // Backspace
+        };
+
+        actions.AddRange(CreateMediaKnobMap());
+        return actions;
+    }
+
+    private static IReadOnlyList<KeytronLegacyAction> CreateMediaKnobMap() =>
+    [
+        // Knob 1: play/pause, corrected volume direction.
+        KeytronLegacyAction.Consumer(0x00CD),
+        KeytronLegacyAction.Consumer(0x00EA),
+        KeytronLegacyAction.Consumer(0x00E9),
+
+        // Knob 2: next track and brightness.
+        KeytronLegacyAction.Consumer(0x00B5),
+        KeytronLegacyAction.Consumer(0x0070),
+        KeytronLegacyAction.Consumer(0x006F),
+
+        // Knob 3: consumer controls only.
+        KeytronLegacyAction.Consumer(0x00E2), // Mute
+        KeytronLegacyAction.Consumer(0x00B6), // Previous track
+        KeytronLegacyAction.Consumer(0x00B5), // Next track
+    ];
 }
