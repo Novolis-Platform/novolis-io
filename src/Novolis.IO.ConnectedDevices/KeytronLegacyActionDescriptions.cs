@@ -23,6 +23,8 @@ public static class KeytronLegacyActionDescriptions
                 "Mouse action (0x04)",
             KeytronLegacyActionType.System =>
                 "System-control usage (0x05)",
+            KeytronLegacyActionType.Macro =>
+                "Stored macro slot (0x07)",
             _ => $"Unknown factory action type (0x{(byte)type:X2})",
         };
 
@@ -42,6 +44,8 @@ public static class KeytronLegacyActionDescriptions
                 $"Mouse: 0x{action.Parameter1:X2} 0x{action.Parameter2:X2}",
             KeytronLegacyActionType.System =>
                 $"System usage 0x{action.Parameter2:X2}{action.Parameter1:X2}",
+            KeytronLegacyActionType.Macro =>
+                $"Macro slot {action.Parameter1}",
             _ =>
                 $"Type 0x{(byte)action.Type:X2}: " +
                 $"{action.Parameter1:X2} {action.Parameter2:X2}",
@@ -66,6 +70,8 @@ public static class KeytronLegacyActionDescriptions
                 $"mouseByte2=0x{action.Parameter2:X2}",
             KeytronLegacyActionType.System =>
                 $"systemUsage=0x{action.Parameter2:X2}{action.Parameter1:X2}",
+            KeytronLegacyActionType.Macro =>
+                $"macroSlot={action.Parameter1}, unused=0x{action.Parameter2:X2}",
             _ =>
                 $"unknownByte1=0x{action.Parameter1:X2}, " +
                 $"unknownByte2=0x{action.Parameter2:X2}",

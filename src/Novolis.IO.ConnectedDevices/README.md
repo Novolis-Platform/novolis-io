@@ -105,15 +105,13 @@ press actions. `WebHubMacroPad.ProbeReadOnly()` can safely inspect a mismatched
 interface without enabling writes. The API deliberately does not expose
 factory-reset or bootloader commands.
 
-The exact factory-firmware `6D7D:DCFC` interface is handled by
-`KeytronLegacySession`. It supports the verified three-byte action table and
-the factory lighting command: effect/pattern mode, master brightness, animation
-speed, custom-color selection, and HSV color bytes are written as a 32-byte
-report-ID-2 transaction. `KeytronLegacyLightingSettings` exposes both the
-protocol-compatible fields and meaningful aliases such as `EffectMode`,
-`MasterBrightness`, `AnimationSpeed`, and `UseCustomColor`. Lighting responses
-are retained as raw reports because this firmware's read response does not echo
-the full setting record.
+The exact factory-firmware `6D7D:DCFC` interface is the FeiMa F_K16 and is
+handled by `KeytronLegacySession`. It supports the verified three-byte action
+table, command `0x03` lighting-effect reads, the 16-key RGB LED map, and the
+macro index/unit tables recovered from the vendor tool. `KeytronLegacyLightingSettings`
+exposes both the protocol-compatible fields and meaningful aliases such as
+`EffectMode`, `MasterBrightness`, `AnimationSpeed`, and `UseCustomColor`.
+Firmware-update, factory-reset, and bootloader commands stay unavailable.
 
 ## Hot-plug changes
 

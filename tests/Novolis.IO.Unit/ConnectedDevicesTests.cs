@@ -163,6 +163,46 @@ public sealed class ConnectedDevicesTests
         await Assert.That(settings.UseCustomColor).IsEqualTo(settings.Custom);
     }
 
+    [Test]
+    public async Task Factory_fei_ma_led_map_color_round_trips_rgb()
+    {
+        var color = KeytronLegacyLedColor.FromBytes([0x00, 0xFF, 0x00]);
+
+        await Assert.That(color).IsEqualTo(KeytronLegacyLedColor.DefaultGreen);
+        await Assert.That(color.ToByteArray()).IsEquivalentTo(new byte[] { 0x00, 0xFF, 0x00 });
+    }
+
+    [Test]
+    public async Task Factory_fei_ma_lighting_effect_parses_live_command_03()
+    {
+        var parsed = KeytronLegacyLedEffect.TryParse(
+            [0x03, 0x00, 0x0A, 0x04, 0x02, 0x00, 0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF],
+            out var effect);
+
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(effect.Mode).IsEqualTo((byte)KeytronLegacyLedEffectMode.Custom);
+        await Assert.That(effect.Color).IsEqualTo(KeytronLegacyLedColor.DefaultGreen);
+        await Assert.That(effect.ToLightingSettings().MasterBrightness).IsEqualTo((byte)0x02);
+    }
+
+    [Test]
+    public async Task Factory_fei_ma_macro_table_packs_press_and_release_events()
+    {
+        var table = KeytronLegacyMacroTable.Pack(
+        [
+            [
+                new KeytronLegacyMacroEvent(0, 0x04, 20),
+                new KeytronLegacyMacroEvent(1, 0x04, 10),
+            ],
+        ]);
+
+        await Assert.That(table.Macros[0].Events.Count).IsEqualTo(2);
+        await Assert.That(table.ToIndexBytes()[2]).IsEqualTo((byte)2);
+        await Assert.That(KeytronLegacyAction.Macro(0).Description).Contains("Macro slot 0");
+        await Assert.That(KeytronLegacyMacroEvent.FromBytes(table.ToUnitBytes().AsSpan(0, 4)).Usage)
+            .IsEqualTo((byte)0x04);
+    }
+
     private static ConnectedDeviceDescriptor CreateDescriptor() =>
         new()
         {

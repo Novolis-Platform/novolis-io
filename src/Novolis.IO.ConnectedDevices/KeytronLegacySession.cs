@@ -7,7 +7,7 @@ namespace Novolis.IO.ConnectedDevices;
 
 /// <summary>
 /// Reads and writes the known factory-firmware protocol used by the exact
-/// 4×4 Keytron (`6D7D:DCFC`).
+/// FeiMa F_K16 4×4 pad (`6D7D:DCFC`).
 /// </summary>
 /// <remarks>
 /// This is deliberately separate from the WebHub/v105 session. Factory firmware
@@ -19,11 +19,18 @@ public sealed class KeytronLegacySession : IDisposable
 {
     private const int DataLength = 31;
     private const int DefaultActionCount = 25;
+    private const int DefaultLedCount = 16;
     private const byte ReadVersionCommand = 0x01;
     private const byte ReadKeyMapCommand = 0x02;
+    private const byte ReadLedEffectCommand = 0x03;
+    private const byte ReadLedMapCommand = 0x04;
+    private const byte ReadMacroCommand = 0x05;
     private const byte ReadLightingCommand = 0x0A;
     private const byte WriteLightingCommand = 0x0B;
     private const byte WriteKeyMapCommand = 0x82;
+    private const byte WriteLedEffectCommand = 0x83;
+    private const byte WriteLedMapCommand = 0x84;
+    private const byte WriteMacroCommand = 0x85;
 
     private readonly HidStream _stream;
     private readonly HidDeviceInputReceiver _receiver;
@@ -91,13 +98,42 @@ public sealed class KeytronLegacySession : IDisposable
     }
 
     /// <summary>
-    /// Reads the factory lighting response without guessing at unsupported
-    /// animation values. The raw response is retained for diagnostics.
+    /// Reads the factory lighting-effect record. Command 0x03 returns a
+    /// complete 10-byte record; the older 0x0A read is kept as a fallback.
     /// </summary>
     public KeytronLegacyLightingResponse ReadLighting(TimeSpan? timeout = null)
     {
-        var response = SendAndReceive(
+        var wait = timeout ?? TimeSpan.FromSeconds(2);
+        try
+        {
+            var response = SendAndReceive(
+                [ReadLedEffectCommand, 0x00, 0x00],
+                wait);
+            var lighting = new KeytronLegacyLightingResponse(
+                [ (byte)_inputReportId, .. response ]);
+            if (lighting.TryGetLedEffect(out _))
+            {
+                return lighting;
+            }
+        }
+        catch (TimeoutException)
+        {
+        }
+
+        var fallback = SendAndReceive(
             [ReadLightingCommand],
+            wait);
+        return new KeytronLegacyLightingResponse(
+            [ (byte)_inputReportId, .. fallback ]);
+    }
+
+    /// <summary>
+    /// Reads the current lighting-effect selector with command 0x03 0xFF.
+    /// </summary>
+    public KeytronLegacyLightingResponse ReadCurrentLedEffect(TimeSpan? timeout = null)
+    {
+        var response = SendAndReceive(
+            [ReadLedEffectCommand, 0xFF, 0x00],
             timeout ?? TimeSpan.FromSeconds(2));
         return new KeytronLegacyLightingResponse(
             [ (byte)_inputReportId, .. response ]);
@@ -115,15 +151,192 @@ public sealed class KeytronLegacySession : IDisposable
         KeytronLegacyLightingSettings settings,
         TimeSpan? timeout = null)
     {
-        var command = new byte[15];
-        command[0] = WriteLightingCommand;
-        command[1] = 0x0B;
-        settings.ToCommandSettings().CopyTo(command, 2);
+        var wait = timeout ?? TimeSpan.FromSeconds(2);
+        var (red, green, blue) = settings.ToRgb();
+        var effect = new KeytronLegacyLedEffect(
+            0,
+            settings.Mode,
+            settings.Brightness,
+            settings.Speed,
+            settings.Custom ? (byte)0x01 : (byte)0x00,
+            new KeytronLegacyLedColor(red, green, blue),
+            0xFF,
+            0x00,
+            0xFF);
+        try
+        {
+            return WriteLedEffect(effect, wait);
+        }
+        catch (Exception exception) when (
+            exception is TimeoutException or InvalidDataException)
+        {
+            var command = new byte[15];
+            command[0] = WriteLightingCommand;
+            command[1] = 0x0B;
+            settings.ToCommandSettings().CopyTo(command, 2);
+            var response = SendAndReceive(command, wait);
+            return new KeytronLegacyLightingResponse(
+                [ (byte)_inputReportId, .. response ]);
+        }
+    }
+
+    /// <summary>
+    /// Writes a 10-byte lighting-effect record with vendor command 0x83.
+    /// </summary>
+    public KeytronLegacyLightingResponse WriteLedEffect(
+        KeytronLegacyLedEffect effect,
+        TimeSpan? timeout = null)
+    {
+        var command = new byte[13];
+        command[0] = WriteLedEffectCommand;
+        command[1] = effect.Layer;
+        command[2] = 0x0A;
+        effect.ToRecordBytes().CopyTo(command, 3);
         var response = SendAndReceive(
             command,
             timeout ?? TimeSpan.FromSeconds(2));
         return new KeytronLegacyLightingResponse(
             [ (byte)_inputReportId, .. response ]);
+    }
+
+    /// <summary>
+    /// Reads the 16 per-key RGB colors.
+    /// </summary>
+    public IReadOnlyList<KeytronLegacyLedColor> ReadLedMap(
+        int ledCount = DefaultLedCount,
+        TimeSpan? timeout = null)
+    {
+        if (ledCount is < 1 or > 64)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ledCount));
+        }
+
+        var requiredLength = checked(ledCount * 3);
+        var raw = ReadMapBytes(
+            [
+                ReadLedMapCommand,
+                0x00,
+                0x04,
+                0x00,
+                0x00,
+                (byte)(requiredLength >> 8),
+                (byte)requiredLength,
+            ],
+            requiredLength,
+            timeout ?? TimeSpan.FromSeconds(2));
+
+        var colors = new KeytronLegacyLedColor[ledCount];
+        for (var index = 0; index < ledCount; index++)
+        {
+            colors[index] = KeytronLegacyLedColor.FromBytes(raw.AsSpan(index * 3, 3));
+        }
+
+        return colors;
+    }
+
+    /// <summary>
+    /// Writes the per-key RGB map and waits for every acknowledgement.
+    /// </summary>
+    public void WriteLedMap(
+        IReadOnlyList<KeytronLegacyLedColor> colors,
+        TimeSpan? timeout = null)
+    {
+        ArgumentNullException.ThrowIfNull(colors);
+        if (colors.Count is < 1 or > 64)
+        {
+            throw new ArgumentOutOfRangeException(nameof(colors));
+        }
+
+        var raw = new byte[checked(colors.Count * 3)];
+        for (var index = 0; index < colors.Count; index++)
+        {
+            colors[index].ToByteArray().CopyTo(raw, index * 3);
+        }
+
+        WriteChunkedTable(
+            WriteLedMapCommand,
+            0x00,
+            0x0000,
+            raw,
+            timeout ?? TimeSpan.FromSeconds(2));
+    }
+
+    /// <summary>
+    /// Reads the factory macro index and unit tables.
+    /// </summary>
+    public KeytronLegacyMacroTable ReadMacros(TimeSpan? timeout = null)
+    {
+        var wait = timeout ?? TimeSpan.FromSeconds(4);
+        var indexBytes = ReadMapBytes(
+            [ReadMacroCommand, 0x00, 0x04, 0x00, 0x00, 0x00, 0x80],
+            128,
+            wait);
+        var unitBytes = ReadMapBytes(
+            [
+                ReadMacroCommand,
+                0x01,
+                0x04,
+                0x00,
+                0x00,
+                (byte)(KeytronLegacyMacroTable.UnitStorageBytes >> 8),
+                (byte)(KeytronLegacyMacroTable.UnitStorageBytes & 0xFF),
+            ],
+            KeytronLegacyMacroTable.UnitStorageBytes,
+            wait);
+
+        var macros = new List<KeytronLegacyMacro>(KeytronLegacyMacroTable.IndexSlotCount);
+        for (var slot = 0; slot < KeytronLegacyMacroTable.IndexSlotCount; slot++)
+        {
+            macros.Add(DecodeMacroSlot(slot, indexBytes, unitBytes));
+        }
+
+        return new KeytronLegacyMacroTable(macros);
+    }
+
+    private static KeytronLegacyMacro DecodeMacroSlot(
+        int slot,
+        byte[] indexBytes,
+        byte[] unitBytes)
+    {
+        var offset = slot * 4;
+        var start = (ushort)(indexBytes[offset] | indexBytes[offset + 1] << 8);
+        var length = (ushort)(indexBytes[offset + 2] | indexBytes[offset + 3] << 8);
+        var events = new List<KeytronLegacyMacroEvent>(length);
+        for (var unit = 0; unit < length; unit++)
+        {
+            var unitOffset = (start + unit) * 4;
+            if (unitOffset + 4 > unitBytes.Length)
+            {
+                break;
+            }
+
+            events.Add(KeytronLegacyMacroEvent.FromBytes(unitBytes.AsSpan(unitOffset, 4)));
+        }
+
+        return new KeytronLegacyMacro(slot, start, events);
+    }
+
+    /// <summary>
+    /// Writes the macro unit table and then the index table.
+    /// </summary>
+    public void WriteMacros(
+        KeytronLegacyMacroTable table,
+        TimeSpan? timeout = null)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        var wait = timeout ?? TimeSpan.FromSeconds(4);
+        var units = table.ToUnitBytes();
+        if (units.Length > 0)
+        {
+            WriteChunkedTable(WriteMacroCommand, 0x01, 0x0000, units, wait);
+        }
+
+        WriteChunkedTable(
+            WriteMacroCommand,
+            0x00,
+            0x0000,
+            table.ToIndexBytes(),
+            wait);
     }
 
     /// <summary>
@@ -204,27 +417,12 @@ public sealed class KeytronLegacySession : IDisposable
             actions[index].ToByteArray().CopyTo(raw, index * 3);
         }
 
-        var wait = timeout ?? TimeSpan.FromSeconds(2);
-        var header =
-            new byte[]
-            {
-                WriteKeyMapCommand,
-                0x00,
-                0x04,
-                0x00,
-                0x00,
-                (byte)(raw.Length >> 8),
-                (byte)raw.Length,
-            };
-        SendAndRequireAck(header, wait);
-
-        for (var offset = 0; offset < raw.Length; offset += DataLength)
-        {
-            var count = Math.Min(DataLength, raw.Length - offset);
-            var chunk = new byte[DataLength];
-            raw.AsSpan(offset, count).CopyTo(chunk);
-            SendAndRequireAck(chunk, wait);
-        }
+        WriteChunkedTable(
+            WriteKeyMapCommand,
+            0x00,
+            0x0000,
+            raw,
+            timeout ?? TimeSpan.FromSeconds(2));
     }
 
     /// <summary>
@@ -278,11 +476,40 @@ public sealed class KeytronLegacySession : IDisposable
         return Receive(DateTime.UtcNow + timeout);
     }
 
-    private void SendAndRequireAck(byte[] payload, TimeSpan timeout)
+    private void WriteChunkedTable(
+        byte command,
+        byte subtype,
+        ushort address,
+        byte[] raw,
+        TimeSpan timeout)
+    {
+        var header =
+            new byte[]
+            {
+                command,
+                subtype,
+                0x04,
+                (byte)(address >> 8),
+                (byte)address,
+                (byte)(raw.Length >> 8),
+                (byte)raw.Length,
+            };
+        SendAndRequireAck(header, command, timeout);
+
+        for (var offset = 0; offset < raw.Length; offset += DataLength)
+        {
+            var count = Math.Min(DataLength, raw.Length - offset);
+            var chunk = new byte[DataLength];
+            raw.AsSpan(offset, count).CopyTo(chunk);
+            SendAndRequireAck(chunk, command, timeout);
+        }
+    }
+
+    private void SendAndRequireAck(byte[] payload, byte command, TimeSpan timeout)
     {
         var response = SendAndReceive(payload, timeout);
         if (response.Length < 4
-            || response[0] != WriteKeyMapCommand
+            || response[0] != command
             || response[1] != 0x00
             || response[2] != 0x01
             || response[3] != 0x01)

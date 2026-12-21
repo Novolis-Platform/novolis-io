@@ -4,7 +4,7 @@ using HidSharp;
 namespace Novolis.IO.ConnectedDevices;
 
 /// <summary>
-/// Identifies the full 4x4 WebHub/SDCX macro pad with three rotary controls.
+/// Identifies the full 4x4 FeiMa F_K16 / WebHub macro pad with three rotary controls.
 /// </summary>
 public sealed class WebHubMacroPad
 {

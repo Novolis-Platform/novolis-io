@@ -22,4 +22,10 @@ public enum KeytronLegacyActionType : byte
 
     /// <summary>A system-control usage.</summary>
     System = 0x05,
+
+    /// <summary>
+    /// Plays a stored macro. Parameter1 is the macro slot. This matches the
+    /// vendor profile usagePage 7.
+    /// </summary>
+    Macro = 0x07,
 }

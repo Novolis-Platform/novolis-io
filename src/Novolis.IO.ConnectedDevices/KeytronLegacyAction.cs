@@ -31,6 +31,12 @@ public readonly record struct KeytronLegacyAction(
         new(KeytronLegacyActionType.Consumer, (byte)usage, (byte)(usage >> 8));
 
     /// <summary>
+    /// Creates a macro action that plays the given factory macro slot.
+    /// </summary>
+    public static KeytronLegacyAction Macro(byte slot) =>
+        new(KeytronLegacyActionType.Macro, slot, 0);
+
+    /// <summary>
     /// Returns the exact three-byte factory-firmware representation.
     /// </summary>
     public byte[] ToByteArray() => [ (byte)Type, Parameter1, Parameter2 ];
