@@ -111,8 +111,9 @@ table, command `0x03` lighting-effect reads, the 16-key RGB LED map, and the
 macro index/unit tables recovered from the vendor tool. Output reports go
 through `HidD_SetOutputReport`, matching keyboardtool `ConnectType=SetReport`.
 Lighting-effect colors are HSV words (`F_K16.json` ColorMode HSV); the per-key
-map stays RGB. After a lighting write the session selects the current layer
-with `0x83 FF`.
+map stays RGB. The effect flag byte must be `0x02` to apply that HSV color;
+`0x01` selects the built-in rainbow palette. Brightness and speed are `0`–`5`.
+After a lighting write the session selects the current layer with `0x83 FF`.
 Writing RGB bytes into those HSV slots makes Custom lighting look like a
 red/pink fault, because blue `00 00 FF` plus the old `FF 00 FF` trailer
 decodes as hue 0 with saturation 65535.

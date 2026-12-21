@@ -158,9 +158,9 @@ public sealed class KeytronLegacySession : IDisposable
         var effect = new KeytronLegacyLedEffect(
             0,
             settings.Mode,
-            settings.Brightness,
-            settings.Speed,
-            settings.Custom ? (byte)0x01 : (byte)0x00,
+            ClampLightingLevel(settings.Brightness, KeytronLegacyLedEffect.MaxBrightness),
+            ClampLightingLevel(settings.Speed, KeytronLegacyLedEffect.MaxSpeed),
+            settings.Custom ? KeytronLegacyLedEffect.CustomColorFlag : (byte)0x00,
             settings.Hue,
             settings.Saturation,
             settings.Value);
@@ -174,7 +174,11 @@ public sealed class KeytronLegacySession : IDisposable
             var command = new byte[15];
             command[0] = WriteLightingCommand;
             command[1] = 0x0B;
-            settings.ToCommandSettings().CopyTo(command, 2);
+            (settings with
+            {
+                Brightness = ClampLightingLevel(settings.Brightness, KeytronLegacyLedEffect.MaxBrightness),
+                Speed = ClampLightingLevel(settings.Speed, KeytronLegacyLedEffect.MaxSpeed),
+            }).ToCommandSettings().CopyTo(command, 2);
             var response = SendAndReceive(command, wait);
             return new KeytronLegacyLightingResponse(
                 [ (byte)_inputReportId, .. response ]);
@@ -188,6 +192,11 @@ public sealed class KeytronLegacySession : IDisposable
         KeytronLegacyLedEffect effect,
         TimeSpan? timeout = null)
     {
+        effect = effect with
+        {
+            Brightness = ClampLightingLevel(effect.Brightness, KeytronLegacyLedEffect.MaxBrightness),
+            Speed = ClampLightingLevel(effect.Speed, KeytronLegacyLedEffect.MaxSpeed),
+        };
         var command = new byte[13];
         command[0] = WriteLedEffectCommand;
         command[1] = effect.Layer;
@@ -608,6 +617,9 @@ public sealed class KeytronLegacySession : IDisposable
         {
         }
     }
+
+    private static byte ClampLightingLevel(byte value, byte maximum) =>
+        value > maximum ? maximum : value;
 
     private static bool IsPaddedEcho(
         ReadOnlySpan<byte> response,

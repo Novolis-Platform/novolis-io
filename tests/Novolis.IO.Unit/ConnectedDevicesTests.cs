@@ -216,22 +216,23 @@ public sealed class ConnectedDevicesTests
         var effect = new KeytronLegacyLedEffect(
             0,
             (byte)KeytronLegacyLedEffectMode.Custom,
-            0x6F,
-            0x5F,
-            0x01,
+            0x05,
+            0x00,
+            KeytronLegacyLedEffect.CustomColorFlag,
             settings.Hue,
             settings.Saturation,
             settings.Value);
 
         await Assert.That(settings.Hue).IsEqualTo((byte)170);
         await Assert.That(effect.ToRecordBytes()).IsEquivalentTo(
-            new byte[] { 0x04, 0x6F, 0x5F, 0x01, 0x00, 0xAA, 0x00, 0xFF, 0x00, 0xFF });
+            new byte[] { 0x04, 0x05, 0x00, 0x02, 0x00, 0xAA, 0x00, 0xFF, 0x00, 0xFF });
+        await Assert.That(effect.ToLightingSettings().UseCustomColor).IsTrue();
         var alwaysOnBlue = KeytronLegacyLightingSettings.FromRgb(
             0x00,
             0x00,
             0xFF,
             (byte)KeytronLegacyLedEffectMode.AlwaysOn,
-            0x6F,
+            0x05,
             0);
         await Assert.That(alwaysOnBlue.Mode).IsEqualTo((byte)KeytronLegacyLedEffectMode.AlwaysOn);
         await Assert.That(alwaysOnBlue.Hue).IsEqualTo((byte)170);

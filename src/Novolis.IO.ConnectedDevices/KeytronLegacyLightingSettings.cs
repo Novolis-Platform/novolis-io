@@ -4,8 +4,8 @@ namespace Novolis.IO.ConnectedDevices;
 /// The lighting settings accepted by the factory-firmware Keytron.
 /// </summary>
 /// <param name="Mode">Device-specific animation mode number.</param>
-/// <param name="Brightness">Brightness from 0 to 255.</param>
-/// <param name="Speed">Animation speed from 0 to 255.</param>
+/// <param name="Brightness">Brightness from 0 to 5 on the F_K16.</param>
+/// <param name="Speed">Animation speed from 0 to 5 on the F_K16.</param>
 /// <param name="Custom">Whether the custom HSV color is enabled.</param>
 /// <param name="Hue">HSV hue scaled to 0 through 255.</param>
 /// <param name="Saturation">HSV saturation scaled to 0 through 255.</param>
@@ -25,7 +25,7 @@ public readonly record struct KeytronLegacyLightingSettings(
     public byte EffectMode => Mode;
 
     /// <summary>
-    /// The master LED intensity, from 0 (off) through 255 (full).
+    /// The master LED intensity, from 0 (off) through 5 (full) on the F_K16.
     /// </summary>
     public byte MasterBrightness => Brightness;
 
@@ -59,7 +59,7 @@ public readonly record struct KeytronLegacyLightingSettings(
     /// A conservative custom red setting useful for confirming that writes work.
     /// </summary>
     public static KeytronLegacyLightingSettings Default =>
-        new(1, 0x40, 0, true, 0, 0xFF, 0xFF);
+        new(1, 4, 0, true, 0, 0xFF, 0xFF);
 
     /// <summary>
     /// Converts the settings to the 13 bytes after the factory lighting command.
@@ -74,7 +74,7 @@ public readonly record struct KeytronLegacyLightingSettings(
         Brightness,
         Speed,
         0x00,
-        Custom ? (byte)0x01 : (byte)0x00,
+        Custom ? KeytronLegacyLedEffect.CustomColorFlag : (byte)0x00,
         0x00,
         Hue,
         Saturation,

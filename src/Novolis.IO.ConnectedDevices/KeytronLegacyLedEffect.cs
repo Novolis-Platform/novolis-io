@@ -22,10 +22,32 @@ public readonly record struct KeytronLegacyLedEffect(
     ushort Value)
 {
     /// <summary>
+    /// Vendor flag that selects the built-in rainbow palette.
+    /// keyboardtool sets this when the rainbow color button is chosen.
+    /// </summary>
+    public const byte RainbowPaletteFlag = 0x01;
+
+    /// <summary>
+    /// Vendor flag that applies the HSV color words to the LEDs.
+    /// keyboardtool FUN_140015d00 sets bit 1 when a custom color is chosen.
+    /// </summary>
+    public const byte CustomColorFlag = 0x02;
+
+    /// <summary>
+    /// Highest brightness accepted by the F_K16 vendor profile.
+    /// </summary>
+    public const byte MaxBrightness = 5;
+
+    /// <summary>
+    /// Highest animation speed accepted by the F_K16 vendor profile.
+    /// </summary>
+    public const byte MaxSpeed = 5;
+
+    /// <summary>
     /// A conservative custom green effect.
     /// </summary>
     public static KeytronLegacyLedEffect Default =>
-        new(0, (byte)KeytronLegacyLedEffectMode.Custom, 0x04, 0x02, 0x01, 85, 255, 255);
+        new(0, (byte)KeytronLegacyLedEffectMode.Custom, 0x04, 0x02, CustomColorFlag, 85, 255, 255);
 
     /// <summary>
     /// The effect color converted from the stored HSV words for UI preview.
@@ -115,7 +137,7 @@ public readonly record struct KeytronLegacyLedEffect(
             Mode,
             Brightness,
             Speed,
-            Flags != 0 || Mode == (byte)KeytronLegacyLedEffectMode.Custom,
+            (Flags & CustomColorFlag) != 0 || Mode == (byte)KeytronLegacyLedEffectMode.Custom,
             ToByte(Hue),
             ToByte(Saturation),
             ToByte(Value));
