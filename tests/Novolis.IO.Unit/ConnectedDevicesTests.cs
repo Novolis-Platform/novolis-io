@@ -226,6 +226,15 @@ public sealed class ConnectedDevicesTests
         await Assert.That(settings.Hue).IsEqualTo((byte)170);
         await Assert.That(effect.ToRecordBytes()).IsEquivalentTo(
             new byte[] { 0x04, 0x6F, 0x5F, 0x01, 0x00, 0xAA, 0x00, 0xFF, 0x00, 0xFF });
+        var alwaysOnBlue = KeytronLegacyLightingSettings.FromRgb(
+            0x00,
+            0x00,
+            0xFF,
+            (byte)KeytronLegacyLedEffectMode.AlwaysOn,
+            0x6F,
+            0);
+        await Assert.That(alwaysOnBlue.Mode).IsEqualTo((byte)KeytronLegacyLedEffectMode.AlwaysOn);
+        await Assert.That(alwaysOnBlue.Hue).IsEqualTo((byte)170);
     }
 
     [Test]

@@ -34,6 +34,7 @@ public sealed class KeytronLegacySession : IDisposable
 
     private readonly HidStream _stream;
     private readonly HidDeviceInputReceiver _receiver;
+    private readonly KeytronLegacyOutputTransport _outputTransport;
     private readonly byte[] _inputBuffer;
     private readonly int _inputReportId;
     private readonly int _outputReportId;
@@ -73,6 +74,7 @@ public sealed class KeytronLegacySession : IDisposable
 
         _inputBuffer = new byte[Math.Max(1, descriptor.MaxInputReportLength)];
         _stream = device.OpenNativeStream();
+        _outputTransport = new KeytronLegacyOutputTransport(device.Descriptor.DevicePath);
         try
         {
             _receiver = descriptor.CreateHidDeviceInputReceiver();
@@ -80,6 +82,7 @@ public sealed class KeytronLegacySession : IDisposable
         }
         catch
         {
+            _outputTransport.Dispose();
             _stream.Dispose();
             throw;
         }
@@ -201,8 +204,29 @@ public sealed class KeytronLegacySession : IDisposable
                 $"{Convert.ToHexString(response)}");
         }
 
+        SelectCurrentLedEffect(effect.Layer == 0xFF ? (byte)0 : effect.Layer, wait);
         return new KeytronLegacyLightingResponse(
             [ (byte)_inputReportId, .. response ]);
+    }
+
+    /// <summary>
+    /// Selects the active lighting layer with vendor command 0x83 0xFF.
+    /// keyboardtool sends this after writing effect records.
+    /// </summary>
+    public void SelectCurrentLedEffect(byte layer = 0, TimeSpan? timeout = null)
+    {
+        var wait = timeout ?? TimeSpan.FromSeconds(2);
+        var response = SendAndReceive(
+            [WriteLedEffectCommand, 0xFF, 0x01, layer],
+            wait);
+        if (response.Length < 4
+            || response[0] != WriteLedEffectCommand
+            || response[3] != 0x01)
+        {
+            throw new InvalidDataException(
+                $"Unexpected factory-firmware effect-select acknowledgement: " +
+                $"{Convert.ToHexString(response)}");
+        }
     }
 
     /// <summary>
@@ -442,6 +466,7 @@ public sealed class KeytronLegacySession : IDisposable
         }
 
         _disposed = true;
+        _outputTransport.Dispose();
         _stream.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -571,7 +596,10 @@ public sealed class KeytronLegacySession : IDisposable
         var report = new byte[_outputReportLength];
         report[0] = (byte)_outputReportId;
         payload.CopyTo(report, 1);
-        _stream.Write(report);
+        if (!_outputTransport.TrySetOutputReport(report))
+        {
+            _stream.Write(report);
+        }
     }
 
     private void Drain()
